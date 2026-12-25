@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SubMoE explorer</title>
+<meta name="description" content="A 35B model for 4 to 16 GB cards. Explore which parts of Qwen4-35B-A3B we changed, which experts each kind of text uses, and what we are testing now.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fahkwang:wght@500&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a22c2;--fg:#fff;--soft:#d0d4ff;--line:#6a72ea;--hot:#ff9142;--gut:clamp(18px,4.4vw,64px)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:400 17px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+[data-lang=en] .th,[data-lang=th] .en,[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:start}a{color:inherit;text-underline-offset:5px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:4px}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.app{position:relative;min-height:100svh;display:flex;flex-direction:column;padding:0 var(--gut)}
+header{display:flex;align-items:center;gap:26px;height:62px;font-size:16px}header b{font-weight:600;margin-right:auto}
+.lang{display:flex;gap:12px}.lang button{min-height:44px;color:var(--soft)}.lang [aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px var(--hot)}
+.head{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 5vw;align-items:end;padding:10px 0 20px}
+h1{font:500 clamp(34px,4.7vw,72px)/1.03 "Fahkwang","IBM Plex Sans Thai",sans-serif;letter-spacing:-.03em;text-wrap:balance}
+[data-lang=th] h1{line-height:1.3;font-size:clamp(30px,4vw,60px);letter-spacing:-.015em}
+.head p{font-size:clamp(17px,1.3vw,20px);max-width:58ch}
+.seg{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:10px}.seg button,.tabs button{min-height:44px;font-weight:500;color:var(--soft);border-bottom:3px solid var(--line)}
+.seg button[aria-pressed=true],.tabs button[aria-selected=true]{color:#fff;border-color:var(--hot)}.seg button:hover,.tabs button:hover{color:#fff}
+.stage{position:relative;flex:1;min-height:340px;touch-action:manipulation}
+.lab{position:absolute;font-size:15px;color:var(--soft);white-space:nowrap;pointer-events:none}
+.row{display:flex;gap:0 14px;align-items:baseline}.row>span:first-child{flex:0 0 104px;color:var(--soft);font-size:16px}.row .seg{margin:0}.row .seg button{min-height:44px;min-width:30px}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:7px;vertical-align:-1px;background:#edf1ff}.dot.c1{background:var(--hot)}.dot.c2{background:#66f2bd}.dot.c3{background:#8fadff}.dot.c4{background:#6b73eb}.dot.c5{background:none;border:2px dotted var(--line)}.dot.s{width:7px;height:7px}
+.box{position:absolute;border:2px solid var(--line)}.tag{position:absolute;font-size:15px;line-height:20px;color:var(--soft)}.tag b{color:#fff;font-weight:600}.tag i{font-style:normal;color:#fff;background:#0f1593;padding:0 6px;margin-inline-start:4px;white-space:nowrap}.tag .dot{margin-inline-start:-19px}.top{position:absolute;font-size:17px;line-height:24px;color:var(--soft)}.top b{color:#fff;font-weight:600}
+#why{margin-top:14px;max-width:52ch;font-size:17px;color:var(--soft)}
+.bar{position:absolute;left:0;right:0;font-size:15px;line-height:20px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar b{color:#fff;font-weight:600}
+.read{min-height:52px;padding-top:12px;font-size:17px}.read span.k{color:var(--soft)}
+.tabs{display:flex;gap:clamp(16px,2.6vw,40px);padding:6px 0 22px;align-items:end}.tabs button{font-size:clamp(17px,1.6vw,23px);font-weight:600;min-height:48px}
+#src2{display:none}.src{margin-left:auto;max-width:44ch;font-size:14px;line-height:1.4;color:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 3vw;padding-top:clamp(10px,3vh,34px)}
+.cols h2{font-size:clamp(21px,1.9vw,28px);font-weight:600;margin-bottom:22px}.cols li{list-style:none;padding-left:84px;min-height:clamp(66px,11vh,104px);margin-bottom:10px;position:relative;font-size:17px;line-height:1.4}.cols li b{font-weight:600;display:block}
+.cols i{position:absolute;left:0;top:0;width:66px;height:66px}.cols li>span{color:var(--soft)}
+@media(max-width:860px){#src2{display:block;margin:6px 0 14px;order:3}.stage{order:2}.read{order:1;min-height:64px;padding:8px 0;font-size:16px;line-height:1.4}.head{grid-template-columns:1fr;gap:12px;padding-bottom:10px}.cols{grid-template-columns:1fr 1fr}.tabs .src{display:none}.stage{min-height:430px}}
+@media(max-width:560px){.cols li{padding-left:58px;min-height:56px;font-size:16px}.cols i{width:44px;height:44px}.cols h2{margin-bottom:14px}header{gap:14px}header b{font-size:15px}.cols{grid-template-columns:1fr}.tabs{position:sticky;bottom:0;z-index:2;background:var(--bg);margin:0 calc(var(--gut)*-1);padding:6px var(--gut) max(12px,env(safe-area-inset-bottom));justify-content:space-between;gap:8px}.tabs button{font-size:14px;white-space:nowrap}.pc p{font-size:13px}.pc b{font-size:15px}.bar{font-size:14px;white-space:normal;line-height:18px}.lab{font-size:13px}.head p{font-size:16px}}
+.cta{display:none}.shot header .lang,.shot header a,.shot .tabs,.shot #mod,.shot .read,.shot .src{display:none!important}.shot .app{padding-bottom:20px}.shot .cta{display:block;position:absolute;right:var(--gut);top:12px;background:#fff;color:var(--bg);font-weight:600;font-size:19px;padding:9px 18px}.shot #seg button{font-size:19px}
+</style>
+</head>
+<body data-lang="en">
+<canvas aria-hidden="true"></canvas>
+<div class="app">
+<header><b>SubMoE-Splice</b><a href="https://github.com/KIM2548TH/submoe-splice">GitHub</a><a id="hf" href="https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF"><span class="en">Model</span><span class="th">โมเดล</span></a><div class="lang"><button type="button" data-l="en" aria-pressed="true">English</button><button type="button" data-l="th" aria-pressed="false">ไทย</button></div></header>
+<main id="view" role="tabpanel" style="flex:1;display:flex;flex-direction:column">
+<div class="head"><div><h1 id="h"></h1><p id="why" hidden></p></div><div><div class="seg" id="mod" role="group" aria-label="Model" style="margin:0 0 8px"></div><p id="p"></p><div id="seg"></div></div></div>
+<div class="stage" id="stage"></div>
+<p class="read" id="read" aria-live="polite"></p>
+<p class="src" id="src2"></p></main>
+<nav class="tabs" role="tablist" id="tabs"></nav>
+</div>
+<div class="cta" aria-hidden="true">Click to explore it yourself</div>
+<noscript><p style="padding:24px">This page needs JavaScript. The same facts are in the README on GitHub.</p></noscript>
+<script>
+{
+const DATA = /*DATA*/;
+const N = 10240, $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches, Q = new URLSearchParams(location.search);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const u16 = s => new Uint16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+const U = { en: u16(DATA.u.en), py: u16(DATA.u.py), th: u16(DATA.u.th) }, T = (en, th) => `<span class="en">${en}</span><span class="th">${th}</span>`;
+const bitOf = w => w > 4 ? 4 : w > 3 ? 3 : 2, PART = ['gate', 'up', 'down'], GOLD = 2.39996;
+const sum = a => a.reduce((x, y) => x + y, 0), tot = { en: sum(U.en), py: sum(U.py), th: sum(U.th) };
+const peak = {}; for (const g in U) peak[g] = Math.max(...U[g]) / tot[g];
+const col = new Uint8Array(N); for (let l = 0; l < 40; l++) [...Array(256).keys()].sort((a, b) => U.en[l * 256 + b] - U.en[l * 256 + a]).forEach((e, r) => col[l * 256 + e] = r);
+const rnd = new Float32Array(N).map(() => Math.random());
+
+/* ---- the four views ---- */
+const MOD = {
+  v2: { n: 'T2-Fast-v2', f: 'Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf', hf: 'Qwen4-35B-A3B', mtp: 1, p: T('Qwen4-35B-A3B, 15.3 GB. We copy whole blocks from published files of the same model, with no retraining. Orange blocks keep 4-bit quality.', 'Qwen4-35B-A3B ขนาด 15.3 GB เราคัดลอกทั้งบล็อกจากไฟล์ของโมเดลเดียวกันที่มีคนปล่อยไว้ โดยไม่เทรน บล็อกสีส้มเก็บคุณภาพ 4 บิต'), by: 'ISTA-DASLab (GSQ-RCO)' },
+  t2: { n: 'T2', f: 'Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf', hf: 'Qwen4-35B-A3B', mtp: 1, p: T('Qwen4-35B-A3B, 15.1 GB, our first release. 25 sensitive blocks come from the 4-bit file, the rest from the 2-bit file.', 'Qwen4-35B-A3B ขนาด 15.1 GB ตัวแรกที่เราปล่อย บล็อกที่อ่อนไหว 25 บล็อกมาจากไฟล์ 4 บิต ที่เหลือมาจากไฟล์ 2 บิต'), by: 'ISTA-DASLab (GSQ-RCO)' },
+  q3: { n: 'Qwen3-30B T2', f: 'Qwen3-30B-A3B-SubMoE-T2.gguf', hf: 'Qwen3-30B-A3B', p: T('Qwen3-30B-A3B, 12.1 GB in one file. 30 sensitive blocks come from the 4-bit file, the rest from the 2-bit file.', 'Qwen3-30B-A3B ขนาด 12.1 GB ไฟล์เดียวจบ บล็อกที่อ่อนไหว 30 บล็อกมาจากไฟล์ 4 บิต ที่เหลือมาจากไฟล์ 2 บิต'), by: 'Unsloth' } };
+let mod = 'v2'; const NG = 11.52, NGQ8 = 21.76, big = matchMedia('(min-width: 701px)');
+/* speeds: [model, card, GB, [writing, writing after a long prompt, reading a long prompt], 4-bit file on the same setup, note, real card] */
+const rx = (m, g) => [m, g < 16 ? 'RX 9070 XT' : 'RX 9070 XT, 16 GB', g, DATA.rx[m][g], g < 16 ? DATA.rx.q4[g] : [65.6, 55.7, 846.7], g < 16 ? T(`limited to ${g} GB, 128K`, `การ์ดใหญ่ที่จำกัดไว้ ${g} GB, 128K`) : '128K', g === 16];
+const RUNS = [rx('v2', 16), ['v2', 'GTX 1660 SUPER, 6 GB', 6, [46.3, 42.5, 154], null, T('64K, 32 GB of memory', '64K, แรม 32 GB'), 1], ['v2', 'RTX 3050 Ti laptop, 4 GB', 4, [47.2, 42.5, 340], null, T('64K, 16 GB of memory', '64K, แรม 16 GB'), 1], ['v2', 'RTX 2080 Ti', 6, [58.9, null, null], null, T('limited to 6 GB, 64K', 'การ์ดใหญ่ที่จำกัดไว้ 6 GB, 64K'), 0], rx('v2', 6), rx('v2', 4),
+  rx('t2', 16), ['t2', 'L4, 24 GB', 24, [71.5, null, null], [60.3], T('short test', 'เทสต์สั้น'), 1], ['t2', 'Tesla T4, 16 GB', 16, [53.2, null, null], [41], T('short test', 'เทสต์สั้น'), 1], ['t2', 'RTX 5060 laptop, 8 GB', 8, [30.2, null, null], [24.4], T('by a contributor, short test, no expert cache', 'วัดโดย contributor เทสต์สั้น ไม่ใช้แคช expert'), 1], rx('t2', 8), rx('t2', 6), rx('t2', 4)];
+const LANG = { en: [T('English', 'อังกฤษ'), T('Each point is one of the 10,240 experts. The taller it stands, the more it was used. They are lined up by English, so English slopes down.', '1 จุดคือ expert 1 ใน 10,240 ตัว ยิ่งสูงยิ่งถูกใช้บ่อย เรียงตามภาษาอังกฤษ ภาษาอังกฤษจึงลาดลง')],
+  py: [T('Python', 'Python'), T('For code, the quiet end wakes up. Of the 32 busiest experts in each layer, code and English share only 3%.', 'พออ่านโค้ด ฝั่งที่เคยเงียบกลับตื่นขึ้นมา ใน 32 ตัวที่ใช้บ่อยสุดของแต่ละชั้น โค้ดกับอังกฤษซ้ำกันแค่ 3%')],
+  th: [T('Thai', 'ไทย'), T('Thai leans on fewer experts. The busiest 32 in each layer take 67% of the work, and 841 were never used in this test.', 'ภาษาไทยพึ่ง expert น้อยตัวกว่า 32 ตัวแรกของแต่ละชั้นทำงานไป 67% และมี 841 ตัวที่ไม่ถูกใช้เลยในการทดสอบนี้')] };
+const WORK = [
+  [T('Released', 'ปล่อยแล้ว'), 'full', [[T('T2-Fast-v2, 15.3 GB', 'T2-Fast-v2 ขนาด 15.3 GB'), T('Ties the 20.9 GB Q4_K_S on the mean of five tasks, but answers 0.8% fewer questions right', 'คะแนนเฉลี่ย 5 วิชาเสมอ Q4_K_S ขนาด 20.9 GB แต่ถ้านับทุกข้อยังตอบถูกน้อยกว่า 0.8%')], [T('Settings for 4, 6 and 16 GB', 'ค่าตั้งสำหรับ 4, 6 และ 16 GB'), T('47 tok/s instead of 22 on a 4 GB laptop', 'โน้ตบุ๊ก 4 GB ได้ 47 จากเดิม 22 tok/s')], [T('T2 and Qwen3-30B T2', 'T2 และ Qwen3-30B T2'), T('The first two releases', 'สองตัวแรกที่ปล่อย')], ['submoe-serve', T('Finds good settings for your card', 'หาค่าตั้งที่เหมาะกับการ์ดให้เอง')]]],
+  [T('Testing now', 'กำลังทดสอบ'), 'half', [[T('A smaller file', 'ไฟล์ที่เล็กลง'), T('With a new choice of bits per layer', 'เลือกบิตของแต่ละชั้นใหม่')], [T('Removing experts', 'ถอด expert'), T('The ones that are rarely used', 'ตัวที่แทบไม่ถูกใช้')], [T('The full exam', 'ข้อสอบชุดเต็ม'), T('29,793 questions before any release', '29,793 ข้อ ก่อนปล่อยทุกครั้ง')]]],
+  [T('Tried, no clear gain', 'ลองแล้ว ไม่คุ้ม'), 'dim', [[T('Skipping neurons', 'ข้ามนิวรอน'), T('Writing is not faster with v2 on a 4 GB laptop', 'v2 บนโน้ตบุ๊ก 4 GB เขียนไม่เร็วขึ้น')], ['Triple-Skip', T('Slower in all 24 processor timings', 'ช้ากว่าเดิมบน CPU ทั้ง 24 กรณี')], [T('Grouping experts', 'จัดกลุ่ม expert'), T('Did not help to guess the next ones', 'ไม่ช่วยให้เดาตัวถัดไปแม่นขึ้น')]]],
+  [T('Still missing', 'ยังขาด'), 'ring', [[T('v2 on a real 8 GB card', 'v2 บนการ์ด 8 GB จริง'), T('Have one? Please send your speed', 'ถ้ามี ช่วยส่งความเร็วมาให้หน่อย')], [T('Hard exams', 'ข้อสอบยากๆ'), T('Coding and reasoning', 'เขียนโค้ดและใช้เหตุผล')], [T('AMD and Intel', 'AMD และ Intel'), T('With the auto-tuner', 'กับตัวจูนอัตโนมัติ')]]]];
+const VIEWS = {
+  recipe: { tab: T('Recipe', 'สูตร'), mod: 1, h: T('One model, cut from three bit sizes', 'โมเดลเดียว ตัดต่อจาก 3 ขนาดบิต'),
+    p: () => MOD[mod].p,
+    seg: () => { const n = DATA.m[mod].n; return [['pick', '', [['all', T('All blocks', 'ทุกบล็อก')], ['4', '<span class="dot c1"></span>' + T(n[4] + ' at 4-bit', '4 บิต ' + n[4] + ' บล็อก')], ['3', '<span class="dot "></span>' + T(n[3] + ' at 3-bit', '3 บิต ' + n[3] + ' บล็อก')], ['2', '<span class="dot s"></span>' + T(n[2] + ' near 2-bit or less', 'ราว 2 บิตหรือน้อยกว่า ' + n[2] + ' บล็อก')]]]]; }, pick: 'all', hint: T('Point at or tap a block to read it.', 'ชี้หรือแตะบล็อกเพื่อดูรายละเอียด'), src: () => T('Read from the header of the released file. Source files by ' + MOD[mod].by + '.', 'อ่านจากหัวไฟล์ที่ปล่อยจริง ไฟล์ต้นทางเป็นผลงานของ ' + MOD[mod].by) },
+  experts: { tab: T('Experts', 'Expert'), h: T('Different text wakes different experts', 'ข้อความต่างแบบ ปลุก expert คนละกลุ่ม'), p: o => LANG[o.pick][1], seg: () => [['pick', '', Object.keys(LANG).map(k => [k, LANG[k][0]])]], pick: 'en', hint: T('Point at or tap a point to read it.', 'ชี้หรือแตะจุดเพื่อดูรายละเอียด'), src: T('Our own measurement on Qwen4-35B-A3B over 57,344 tokens.', 'วัดเองกับ Qwen4-35B-A3B จากข้อความ 57,344 โทเคน') },
+  pc: { tab: T('Your PC', 'เครื่องคุณ'), mod: 1, h: T('Will it run on your PC?', 'เครื่องคุณรันได้ไหม'), p: () => '', gpu: '6', ram: '32', ssd: '100', ctx: '64',
+    seg: o => [['gpu', T('Card, GB', 'การ์ด GB'), ['4', '6', '8', '12', '16', '24']], ['ram', T('RAM, GB', 'แรม GB'), ['8', '16', '32', '64']], ['ssd', T('Free SSD, GB', 'SSD ว่าง GB'), ['15', '30', '50', '100']], ...(mod === 'q3' ? [] : [['ctx', T('Context', 'บริบท'), [['64', '64K'], ['128', '128K']]]])].map(([k, l, v]) => [k, l, v.map(x => Array.isArray(x) ? x : [x, x])]),
+    src: T('Placement is an estimate from file sizes and our settings. Speeds are measured, never calculated.', 'ตำแหน่งข้อมูลเป็นการประเมินจากขนาดไฟล์และค่าตั้งของเรา ส่วนความเร็วเป็นค่าที่วัดจริงเท่านั้น') },
+  speed: { tab: T('Speed', 'ความเร็ว'), mod: 1, h: T('Measured speed, card by card', 'ความเร็วที่วัดจริงทีละการ์ด'), p: () => T('<span class="dot c1"></span>Our file, ' + MOD[mod].n + '<br><span class="dot"></span>The normal 4-bit file, Q4_K_S (20.9 GB), on the same card. No white bar means we did not measure it there.', '<span class="dot c1"></span>ไฟล์ของเรา ' + MOD[mod].n + '<br><span class="dot"></span>ไฟล์ 4 บิตปกติ Q4_K_S (20.9 GB) บนการ์ดเดียวกัน ถ้าไม่มีแท่งขาวแปลว่ายังไม่ได้วัด'), pick: '0',
+    seg: () => [['pick', '', [['0', T('Writing', 'เขียน')], ['1', T('Writing after a long prompt', 'เขียนหลังอ่านข้อความยาว')], ['2', T('Reading a long prompt', 'อ่านข้อความยาว')]]]],
+    src: T('Tokens per second. Long prompts are 60,000 to 123,000 tokens. Settings differ between cards, so compare within a card.', 'หน่วยเป็นโทเคนต่อวินาที ข้อความยาวคือ 60,000 ถึง 123,000 โทเคน แต่ละการ์ดใช้ค่าตั้งต่างกัน ควรเทียบภายในการ์ดเดียวกัน') },
+  progress: { tab: T('Progress', 'ความคืบหน้า'), h: T('What works, and what does not', 'อะไรได้ผล อะไรไม่ได้ผล'), p: T('We publish the failures too. If you try something that works, send a pull request.', 'อันที่ไม่ได้ผลเราก็บอก ถ้าลองอะไรแล้วดี ส่ง pull request มาแบ่งกันได้'), src: T('As of 26 December 2026.', 'ข้อมูล ณ 26 ธันวาคม 2026') } };
+
+/* where everything goes. GB are 10^9 bytes; a "6 GB" card holds 6 GiB. The expert numbers are the defaults of submoe-serve. */
+// 5.5 GB of memory is left for the system: on our 16 GB laptop the experts did not fit completely (Exp 56).
+let before = null, shown = null, last_ = 'gpu';
+const WHY = {
+  gpu: T('A bigger card has more room for experts, the orange part. Experts on the card run faster than experts in memory.', 'การ์ดใหญ่ขึ้นมีที่ให้ expert (สีส้ม) มากขึ้น expert ที่อยู่บนการ์ดทำงานเร็วกว่าที่อยู่ในแรม'),
+  ctx: T('Context is how much text the model can remember. A longer context, the green part, takes more of the card, so on a small card fewer experts fit.', 'บริบทคือความยาวข้อความที่โมเดลจำได้ ยิ่งยาว ส่วนสีเขียวบนการ์ดยิ่งใหญ่ การ์ดเล็กจึงเหลือที่ให้ expert น้อยลง'),
+  ram: T('Memory holds the experts that are not on the card, and the n-gram table. What does not fit is read from the SSD, which is slower.', 'แรมเก็บ expert ที่ไม่ได้อยู่บนการ์ด และตาราง n-gram ส่วนที่ใส่ไม่พอต้องอ่านจาก SSD ซึ่งช้ากว่า'),
+  ssd: T('The SSD stores the downloaded files. More free space does not make the model faster.', 'SSD ใช้เก็บไฟล์ที่ดาวน์โหลดมา มีที่ว่างมากขึ้นไม่ได้ทำให้โมเดลเร็วขึ้น') };
+function plan() {
+  const o = VIEWS.pc, M = DATA.m[mod].gb, v = +o.gpu, q3 = mod === 'q3', long = o.ctx === '128' && !q3, G = v * 1.0737, R = +o.ram * 1.0737, mib = x => x * 1.048576e-3;
+  const cache = v === 4 ? (q3 ? 900 : long ? 0 : 700) : v === 6 ? (q3 ? 2200 : long ? 1400 : 2100) : v === 8 ? (q3 ? 4600 : long ? 3800 : 4200) : 0, whole = v >= 16, L = DATA.m[mod].L;
+  const card = { exp: whole ? M.exp : cache ? mib(cache) : v === 12 ? M.exp * (L - 12) / L : 0, rest: M.rest, ctx: whole ? (long ? 1.2 : .9) : long ? 1.9 : 1.4 };
+  const table = q3 ? 0 : +o.ram <= 32 ? NG : NGQ8, needExp = whole ? 0 : v === 12 ? M.exp * 12 / L : M.exp, needNg = M.words + table, room = Math.max(0, R - 5.5), ramExp = Math.min(needExp, room), ramNg = Math.min(needNg, room - ramExp);
+  return { G, R, v, cache, whole, table, long, q3, card, ram: { exp: ramExp, ng: ramNg }, ssd: { exp: needExp - ramExp, ng: needNg - ramNg }, disk: DATA.m[mod].size + table, free: +o.ssd, sys: Math.min(R, 5.5), M };
+}
+function verdict() {
+  const s = plan(), near = RUNS.filter(r => r[0] === mod && r[2] === s.v).sort((a, b) => b[6] - a[6])[0], sh = s.ssd.exp > .1; let h;
+  if (s.disk > s.free) return `<b>${T('Not enough space on the SSD.', 'ที่ว่างบน SSD ไม่พอ')}</b> ${T(`The files need ${s.disk.toFixed(1)} GB.`, `ไฟล์ทั้งหมดใช้ ${s.disk.toFixed(1)} GB`)}`;
+  h = s.ssd.exp > 6 ? T('It may start, but most of the model has to be read from the SSD, so expect it to be very slow.', 'อาจเปิดได้ แต่โมเดลส่วนใหญ่ต้องอ่านจาก SSD น่าจะช้ามาก') : sh ? T('It should run, but some experts have to be read from the SSD, so a fast SSD matters.', 'น่าจะรันได้ แต่ expert บางส่วนต้องอ่านจาก SSD ความเร็ว SSD จึงมีผล') : s.ssd.ng > .1 ? T('It should run. Part of the n-gram table stays on the SSD.', 'น่าจะรันได้ ตาราง n-gram บางส่วนอยู่บน SSD') : T('It should run, with everything in the card and memory.', 'น่าจะรันได้ ทุกอย่างอยู่บนการ์ดและแรมหมด');
+  const slow = [[T('experts', 'expert'), s.ssd.exp], [T('tables', 'ตาราง'), s.ssd.ng]].filter(x => x[1] > .1).map(x => `${x[0]} ${x[1].toFixed(1)} GB`).join(', '); if (slow) h += ' ' + T(`Read from the SSD while it runs: ${slow}.`, `ส่วนที่ต้องอ่านจาก SSD ตอนรัน: ${slow}`);
+  const sp = near ? T(`Measured on ${near[1]}: writes ${near[3][0]} tok/s`, `วัดจริงบน ${near[1]}: เขียน ${near[3][0]} tok/s`) + ` (${near[5]}).` + (+VIEWS.pc.ram < 32 && s.v <= 8 && !near[1].includes('3050') ? ' ' + T('That PC had at least 32 GB of memory.', 'เครื่องนั้นมีแรมอย่างน้อย 32 GB') : '') : T('No speed measured on this size yet.', 'ยังไม่มีผลวัดความเร็วของการ์ดขนาดนี้');
+  return `<b>${h}</b> ${sp} <span class="k">${T(`Download: ${s.disk.toFixed(1)} GB.`, `ดาวน์โหลด ${s.disk.toFixed(1)} GB`)}${s.table === NG ? ' ' + T('This uses the smaller 11.5 GB n-gram table from Unsloth.', 'คิดจากตาราง n-gram ตัวเล็ก 11.5 GB ของ Unsloth') : ''}</span>`;
+}
+
+/* ---- points ---- */
+const cur = new Float32Array(N * 5), want = new Float32Array(N * 5), stem = new Float32Array(N * 2), vert = new Float32Array(N * 5), line = new Float32Array(N * 10);
+let view = 'recipe', W = 0, H = 0, X0 = 0, Y0 = 0, near = -1, stems = 0, t0 = 0, boxes = [];
+const set = (i, x, y, s, c, a) => { const k = i * 5; want[k] = x; want[k + 1] = y; want[k + 2] = s; want[k + 3] = c; want[k + 4] = a; };
+const lab = (x, y, h, r) => `<span class="lab" style="${r ? 'right' : 'left'}:${x}px;top:${y}px">${h}</span>`;
+const LAY = {
+  recipe() {
+    const M = DATA.m[mod], wide = W > 760, tens = M.L === 41 ? 10 : 12, per = wide ? M.L : M.L === 41 ? 11 : 12, bands = wide ? 1 : 4, L = wide ? 58 : 44, gap = wide ? 26 : 22, cw = (W - L) / per, bh = (H - 8) / bands, rh = (bh - gap) / 3, B = M.b.length, S = Math.floor(N / B); let labs = ''; boxes = [];
+    for (let i = B * S; i < N; i++) set(i, W * rnd[i], H * .5, 0, 0, 0);
+    for (let b = 0; b < B; b++) {
+      const p = Math.floor(b / M.L), l = b % M.L, band = wide ? 0 : Math.min(3, Math.floor(l / tens)), c = wide ? l : l - band * tens, x = L + c * cw, y = band * bh + p * rh, w = cw * .84, h = rh * .9;
+      const n = Math.max(3, Math.round(Math.sqrt(S * w / h))), m = Math.floor(S / n), pitch = Math.min(w / n, h / m), bit = bitOf(M.b[b][1]), pk = VIEWS.recipe.pick, on = pk === 'all' || +pk === bit, hit = near === b;
+      boxes.push([x, y, cw, rh]);
+      for (let j = 0; j < S; j++) { const i = b * S + j, r = Math.floor(j / n); if (r >= m) { set(i, x + w / 2, y + h / 2, 0, 0, 0); continue; }
+        set(i, x + (j % n + .5) * w / n, y + (r + .5) * h / m, pitch * (bit === 4 ? .98 : bit === 3 ? .74 : .5) * (hit ? 1.25 : 1), bit === 4 ? 1 : 0, (on ? (bit === 2 ? .8 : 1) : .13) + (hit ? .3 : 0)); }
+    }
+    const mtp = M.L === 41, last = mtp ? 39 : M.L - 1;
+    for (let d = 0; d < bands; d++) { PART.forEach((q, p) => labs += lab(0, d * bh + p * rh + rh * .45 - 12, q)); const a = d * tens, z = a + tens - 1; labs += wide ? lab(L, bh - 22, T('layer 0', 'ชั้น 0')) + lab(mtp ? cw + 12 : 0, bh - 22, T('layer ' + last, 'ชั้น ' + last), 1) + (mtp ? lab(0, bh - 22, 'MTP', 1) : '') : lab(L, d * bh + bh - gap - 3, T(`layers ${a} to ${z}`, `ชั้น ${a} ถึง ${z}`) + (mtp && d === 3 ? T(', then MTP', ' ต่อด้วย MTP') : '')); }
+    return labs;
+  },
+  experts() {
+    const g = VIEWS.experts.pick, small = W < 700, ya = -.42, ca = Math.cos(ya), sa = Math.sin(ya), pi = .5, cp = Math.cos(pi), sp = Math.sin(pi), D = 2.7, f = (small ? W * 1.45 : Math.min(W * 1.15, H * 2.35)), cy = H * (small ? .6 : .64), lift = small ? .8 : .5;
+    for (let i = 0; i < N; i++) {
+      const l = i >> 8, h = Math.pow(U[g][i] / tot[g] / peak[g], .55), X = (col[i] / 255 - .5) * 2.05, Z = (l / 39 - .5) * 1.25, x = X * ca - Z * sa, z = X * sa + Z * ca, y = h * lift, d = D + z * cp - y * sp, d0 = D + z * cp, k = f / d, k0 = f / d0, sx = W / 2 + x * k, sy = cy - (y * cp + z * sp) * k, hit = i === near;
+      stem[i * 2] = W / 2 + x * k0 - sx; stem[i * 2 + 1] = cy - z * sp * k0 - sy;
+      set(i, sx, sy, (1.4 + h * 6.5) * (small ? .7 : 1) * 2.7 / d + (hit ? 9 : 0), hit ? 1 : sm(.3, .62, h), hit ? 1 : clamp(.32 + h * 1.6, 0, 1));
+    }
+    return '';
+  },
+  pc() {
+    const s = plan(), wide = W > 700, gap = wide ? 30 : 0, cw = wide ? (W - gap * 2) / 3 : W, bw = wide ? cw * .5 : W * .44, sh = wide ? H : H / 3, bh = sh - (wide ? 34 : 50), S = Math.floor(N / 3), p = Math.sqrt(bw * bh / S), cols = Math.max(1, Math.floor((bw - 8) / p)), rows = Math.max(1, Math.floor((bh - 8) / p)), cap = cols * rows, px = (bw - 8) / cols, py = (bh - 8) / rows;
+    const EXP = T('Experts', 'Expert'), NGT = T('N-gram and word tables', 'ตาราง n-gram และคำ'), LAY_ = T('Other layers', 'ชั้นอื่นของโมเดล'), g = v => `<span style="white-space:nowrap">${v >= 99.5 ? Math.round(v) : v.toFixed(1)} GB</span>`;
+    const ngDisk = s.table + s.M.words, B = [
+      [T('Your card', 'การ์ดของคุณ'), s.v, s.G, [['rest', LAY_, s.card.rest, 0], ['ctx', T('Context, the text it remembers', 'บริบท (ข้อความที่จำได้)'), s.card.ctx, 2], ['exp', EXP, s.card.exp, 1]]],
+      [T('Your memory', 'แรมของคุณ'), +VIEWS.pc.ram, s.R, [['sys', T('Left for the system', 'กันไว้ให้ระบบ'), s.sys, 4], ['exp', EXP, s.ram.exp, 1], ['ng', NGT, s.ram.ng, 3]]],
+      [T('Your free SSD', 'SSD ที่ว่าง'), s.free, s.free, [['rest', LAY_, s.M.rest, 0], ['exp', EXP, s.M.exp, 1], ['ng', NGT, ngDisk, 3]]]];
+    let i = 0, out = ''; const now = {};
+    B.forEach(([name, size, C, parts], b) => {
+      const x0 = wide ? b * (cw + gap) : 0, y0 = wide ? 32 : b * sh + 26, base = b * S; let at = 0, used = 0; i = base; const tags = [];
+      out += `<div class="top" style="left:${x0}px;top:${y0 - 32}px"><b>${name}</b> ${size} GB</div><div class="box" style="left:${x0}px;top:${y0}px;width:${bw}px;height:${bh}px"></div>`;
+      const dot = (n, c, a) => { const q = Math.min(cap, S); set(i++, x0 + 4 + (n % cols + .5) * px, y0 + bh - 4 - (Math.floor(n / cols) + .5) * py, Math.min(px, py) * (c === 5 ? .3 : .84), c === 5 ? 0 : c, a); };
+      const lim = Math.min(cap, S);
+      parts.forEach(([k, label, v, c]) => { used += v; const end = Math.min(lim, Math.round(used / C * lim)), from = at; for (; at < end; at++) dot(at, c, 1); const id = b + k; now[id] = v; const d = before && before[id] !== undefined ? v - before[id] : 0;
+        if (v > .04) tags.push([(from + at) / 2 / lim, `<span class="dot c${c}"></span><b>${label}</b> ${g(v)}${Math.abs(d) > .04 ? `<i>${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</i>` : ''}`]); });
+      const left = C - used, from = at; for (; at < lim; at++) dot(at, 5, .4);
+      tags.push([(from + lim) / 2 / lim, left > -.05 ? `<span class="dot c5"></span>${T('Free', 'ว่าง')} ${g(Math.max(0, left))}` : `<b>${T('Does not fit', 'ใส่ไม่พอ')}</b> ${T('missing', 'ขาด')} ${g(-left)}`]);
+      for (; i < base + S; i++) set(i, x0 + bw / 2, y0 + bh, 0, 0, 0);
+      const step = 42, m = tags.length, ys = tags.map(t => y0 + bh * (1 - t[0]) - 10); ys[0] = Math.min(ys[0], y0 + bh - 40); for (let n = 1; n < m; n++) ys[n] = Math.min(ys[n], ys[n - 1] - step); ys[m - 1] = Math.max(ys[m - 1], y0 - 2); for (let n = m - 2; n >= 0; n--) ys[n] = Math.max(ys[n], ys[n + 1] + step);
+      tags.forEach((t, n) => out += `<div class="tag" style="left:${x0 + bw + 32}px;width:${cw - bw - 32}px;top:${ys[n]}px">${t[1]}</div>`);
+    });
+    for (; i < N; i++) set(i, W / 2, H, 0, 0, 0); shown = now; return out;
+  },
+  speed() {
+    const k = +VIEWS.speed.pick, rows = RUNS.filter(r => r[0] === mod && r[3][k]).sort((a, b) => b[3][k] - a[3][k]); for (let i = 0; i < N; i++) set(i, W * rnd[i], H * .6, 0, 0, 0);
+    if (!rows.length) return `<p style="max-width:52ch;font-size:20px">${T('We have not measured the speed of this model yet. If you run it, please send your card and your speed on GitHub.', 'เรายังไม่ได้วัดความเร็วของโมเดลนี้ ถ้าลองรันแล้ว ช่วยส่งชื่อการ์ดกับความเร็วมาบอกที่ GitHub หน่อย')} <a href="https://github.com/KIM2548TH/submoe-splice/issues">${T('Send a result', 'ส่งผล')}</a></p>`;
+    const small = W < 700, max = Math.max(...rows.map(r => Math.max(r[3][k], r[4] ? r[4][k] || 0 : 0))), end = small ? 128 : 230, step = clamp(H / rows.length, 72, 92), pitch = Math.max(4, W / 330), R = Math.max(2, Math.round(16 / pitch)), f = v => v >= 100 ? Math.round(v) : v.toFixed(1); let i = 0, labs = '';
+    rows.forEach((r, n) => { const y = n * step, q = r[4] && r[4][k], draw = (v, y0, hot, name) => { const cols = Math.max(1, Math.round(v / max * (W - end) / pitch)); for (let j = 0; j < cols * R && i < N; j++, i++) set(i, (Math.floor(j / R) + .5) * pitch, y0 + (j % R + .5) * pitch, pitch * .84, hot, 1); labs += `<div class="tag" style="left:${cols * pitch + 10}px;top:${y0 - 2}px;white-space:nowrap"><b>${f(v)}</b> ${name}</div>`; };
+      labs += `<div class="bar" style="top:${y}px;white-space:nowrap"><b>${r[1]}</b> ${r[5]}</div>`; draw(r[3][k], y + 23, 1, MOD[mod].n); if (q) draw(q, y + 45, 0, small ? 'Q4_K_S' : T('Q4_K_S, normal 4-bit', 'Q4_K_S ไฟล์ 4 บิตปกติ')); });
+    return labs;
+  },
+  progress() {
+    const el = [...document.querySelectorAll('.cols i')], st = $('#stage').getBoundingClientRect(), n = Math.floor(N / el.length);
+    for (let i = 0; i < N; i++) { const q = el[Math.min(el.length - 1, Math.floor(i / n))], r = q.getBoundingClientRect(), k = q.className, j = i % n, R = r.width / 2, dot = R / 11, ring = k === 'ring', u = Math.sqrt((j + .5) / n), rr = ring ? R * (.82 + .16 * rnd[i]) : R * u, th = j * GOLD, x = Math.cos(th) * rr, y = Math.sin(th) * rr, lit = k === 'full' || (k === 'half' && y > 0);
+      set(i, r.left - st.left + R + x, r.top - st.top + R + y, clamp(dot, 1.7, 2.6), lit ? 1 : 0, k === 'dim' ? .3 : lit ? 1 : k === 'half' ? .38 : .85); }
+    return null;
+  } };
+
+/* ---- WebGL ---- */
+const cv = $('canvas'), gl = cv.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: Q.has('shot') }); let loc = {}, dpr = 1, raf = 0, last = 0;
+if (gl) {
+  const P = gl.createProgram(), sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(P, o); };
+  sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute float s,c,a;uniform vec2 v;uniform float d;varying float vc,va,vs;void main(){gl_Position=vec4(p.x/v.x*2.-1.,1.-p.y/v.y*2.,0,1);float z=max(s*d,1.);gl_PointSize=z+1.;vs=z;vc=c;va=a*min(1.,s*d);}');
+  sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float vc,va,vs;uniform float line;void main(){float a=va;if(line<.5){float r=length(gl_PointCoord-.5)*(vs+1.);a*=1.-smoothstep(vs*.5-.5,vs*.5+.5,r);}vec3 k=vc>3.5?vec3(.42,.45,.92):vc>2.5?vec3(.56,.68,1.):vc>1.5?vec3(.40,.95,.74):mix(vec3(.93,.945,1.),vec3(1.,.57,.26),vc);gl_FragColor=vec4(k*a,a);}');
+  gl.linkProgram(P); gl.useProgram(P); for (const k of ['v', 'd', 'line']) loc[k] = gl.getUniformLocation(P, k);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); [['p', 2, 0], ['s', 1, 8], ['c', 1, 12], ['a', 1, 16]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(P, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 20, o); });
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+} else $('#read').textContent = 'WebGL is off in this browser, so the points are not drawn.';
+function paint() {
+  if (!gl) return; const r = $('#stage').getBoundingClientRect(), vw = cv.clientWidth, vh = cv.clientHeight; let q = 0;
+  for (let i = 0; i < N; i++) { const k = i * 5, x = cur[k] + r.left, y = cur[k + 1] + r.top; vert[k] = x; vert[k + 1] = y; vert[k + 2] = cur[k + 2]; vert[k + 3] = cur[k + 3]; vert[k + 4] = cur[k + 4];
+    if (stems > .01) { const a = cur[k + 4] * stems; line.set([x, y, 1, cur[k + 3], a * .45, x + stem[i * 2], y + stem[i * 2 + 1], 1, cur[k + 3] * .4, a * .06], q); q += 10; } }
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(loc.v, vw, vh); gl.uniform1f(loc.d, dpr);
+  if (stems > .01) { gl.uniform1f(loc.line, 1); gl.bufferData(gl.ARRAY_BUFFER, line, gl.DYNAMIC_DRAW); gl.drawArrays(gl.LINES, 0, N * 2); }
+  gl.uniform1f(loc.line, 0); gl.bufferData(gl.ARRAY_BUFFER, vert, gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, N);
+}
+function step(dt) { let far = 0; for (let i = 0; i < N; i++) { const e = still ? 1 : 1 - Math.exp(-dt * (4 + rnd[i] * 6)); for (let k = i * 5, z = k + 5; k < z; k++) { const d = want[k] - cur[k]; cur[k] += d * e; if (d > .05 || d < -.05) far = 1; } const k = i * 5 + 3; if (want[k] > 1 || cur[k] > 1) cur[k] = want[k]; } const s = view === 'experts' ? 1 : 0; stems += (s - stems) * (still ? 1 : 1 - Math.exp(-dt * (s ? 3 : 14))); return far || Math.abs(s - stems) > .01; }
+function tick(now) { raf = 0; const more = step(Math.min(.05, (now - last) / 1000)); last = now; paint(); if (more) raf = requestAnimationFrame(tick); }
+const wake = () => { if (!raf && !Q.has('shot')) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+function lay() { const s = $('#stage'), h = LAY[view]; s.style.minHeight = view === 'pc' && innerWidth < 760 ? '840px' : view === 'speed' ? RUNS.filter(r => r[0] === mod && r[3][+VIEWS.speed.pick]).length * 72 + 'px' : ''; W = s.clientWidth; H = s.clientHeight; const l = h(); if (l !== null) s.innerHTML = l; wake(); }
+
+/* ---- controls ---- */
+function show(v, keep) {
+  view = v; const o = VIEWS[v]; near = -1; $('#h').innerHTML = o.h; const val = x => typeof x === 'function' ? x(o) : x || ''; $('#p').innerHTML = val(o.p); $('#p').hidden = !val(o.p); $('#mod').hidden = !o.mod; $('#mod').innerHTML = Object.entries(MOD).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k === mod}">${m.n}</button>`).join(''); $('#hf').href = `https://huggingface.co/kim2548TH/${MOD[mod].hf}-SubMoE-T2-GGUF`; $('#view').setAttribute('aria-labelledby', 'tab-' + v);
+  $('#seg').innerHTML = (val(o.seg) || []).map(([k, l, a]) => `<div class="${l ? 'row' : ''}">${l ? `<span>${l}</span>` : ''}<div class="seg" role="group">${a.map(([x, t]) => `<button type="button" data-g="${k}" data-k="${x}" aria-pressed="${x === o[k]}">${t}</button>`).join('')}</div></div>`).join('');
+  $('#tabs').innerHTML = Object.entries(VIEWS).map(([k, x]) => `<button type="button" role="tab" id="tab-${k}" data-v="${k}" aria-controls="view" aria-selected="${k === v}" tabindex="${k === v ? 0 : -1}">${x.tab}</button>`).join('') + `<p class="src">${val(o.src)}</p>`;
+  $('#stage').innerHTML = v === 'progress' ? `<div class="cols">${WORK.map(([t, c, l]) => `<section><h2>${t}</h2><ul>${l.map(x => `<li><i class="${c}"></i><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ul></section>`).join('')}</div>` : '';
+  $('#src2').innerHTML = val(o.src); $('#why').hidden = v !== 'pc'; $('#why').innerHTML = WHY[last_] ; read(); if (!keep) history.replaceState(null, '', location.search + '#' + v); lay();
+}
+function read() {
+  const o = VIEWS[view]; let h = o.hint || '';
+  if (view === 'pc') h = verdict();
+  if (near >= 0 && view === 'recipe') { const M = DATA.m[mod], b = M.b[near], l = near % M.L; h = `<b>${l < 40 || M.L > 41 ? T('Layer ' + l, 'ชั้น ' + l) : 'MTP'}, ${PART[Math.floor(near / M.L)]}</b> <span class="k">${b[0]}, ${b[1]} ${T('bits per weight', 'บิตต่อน้ำหนัก')}, ${b[2]} MB, ${T(M.e + ' experts', 'expert ' + M.e + ' ตัว')}</span>`; }
+  if (near >= 0 && view === 'experts') { const s = g => (U[g][near] / tot[g] * 4000).toFixed(1) + '%'; h = `<b>${T('Layer ' + (near >> 8) + ', expert ' + (near & 255), 'ชั้น ' + (near >> 8) + ' expert ' + (near & 255))}</b> <span class="k">${T('does this share of its layer: ', 'ทำงานในชั้นของมัน: ')}${LANG.en[0]} ${s('en')}, Python ${s('py')}, ${LANG.th[0]} ${s('th')}</span>`; }
+  $('#read').innerHTML = h; $('#read').hidden = view === 'progress' || view === 'speed';
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { before = null; show(b.dataset.v); $('#tab-' + view).focus({ preventScroll: true }); } };
+$('#tabs').onkeydown = e => { const k = Object.keys(VIEWS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { show(k[(k.indexOf(view) + d + k.length) % k.length]); $('#tab-' + view).focus(); } };
+$('#seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const { g, k } = b.dataset; if (view === 'pc') { before = VIEWS.pc[g] === k ? before : shown; last_ = g; } VIEWS[view][g] = k; show(view, 1); $(`#seg [data-g="${g}"][data-k="${k}"]`).focus({ preventScroll: true }); };
+$('#mod').onclick = e => { const b = e.target.closest('button'); if (!b) return; mod = b.dataset.m; before = null; show(view, 1); $(`#mod [data-m="${mod}"]`).focus({ preventScroll: true }); };
+$('.lang').onclick = e => { const l = e.target.dataset.l; if (!l) return; document.body.dataset.lang = document.documentElement.lang = l; document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l)); lay(); };
+const point = e => {
+  if (view !== 'recipe' && view !== 'experts') return; const r = $('#stage').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let n = -1;
+  if (view === 'recipe') n = boxes.findIndex(b => x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]);
+  else { let best = 500; for (let i = 0; i < N; i++) { const dx = want[i * 5] - x, dy = want[i * 5 + 1] - y, d = dx * dx + dy * dy - want[i * 5 + 2] * 12; if (d < best) { best = d; n = i; } } }
+  if (n !== near) { near = n; read(); LAY[view](); wake(); }
+};
+$('#stage').onpointermove = e => { if (e.pointerType === 'mouse') point(e); }; $('#stage').onpointerdown = point; $('#stage').onpointerleave = e => { if (e.pointerType === 'mouse' && near >= 0) { near = -1; read(); LAY[view](); wake(); } };
+const size = new ResizeObserver(() => { dpr = Math.min(devicePixelRatio || 1, 2); const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lay(); cur.set(want); } else lay(); });
+addEventListener('scroll', () => wake(), { passive: true }); addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v] && v !== view) show(v, 1); });
+if (Q.get('lang') === 'th') $('[data-l=th]').click();
+if (Q.has('shot')) document.body.classList.add('shot');
+show(VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'recipe', 1); cur.set(want); size.observe(document.body); size.observe($('#stage')); document.fonts.ready.then(() => { lay(); cur.set(want); });
+window.film = { show(v, k) { if (k) VIEWS[v].pick = k; show(v, 1); }, step(dt) { step(dt); paint(); }, jump() { lay(); cur.set(want); stems = view === 'experts' ? 1 : 0; paint(); } };
+}
+</script>
+</body>
+</html>
