@@ -7,6 +7,7 @@ An interactive page about the models from [SubMoE-Splice](https://github.com/KIM
 - **Recipe:** which blocks of each released model use 4, 3 or about 2 bits
 - **Experts:** which of the 10,240 experts wake up for English, Python and Thai
 - **Your PC:** pick a card, RAM and SSD, and see where each part of the model goes
+- **Settings:** the ways to run it on each card, which one is automatic, which one we suggest, and the command to copy
 - **Speed:** measured speeds, card by card
 - **Progress:** what works, what does not, and what is still missing
 
